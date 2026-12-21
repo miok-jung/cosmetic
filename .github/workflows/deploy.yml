@@ -1,0 +1,47 @@
+name: Build and Sync Cosmetic
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build-and-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout cosmetic
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Checkout main GitHub Pages repo
+        uses: actions/checkout@v4
+        with:
+          repository: <USERNAME>/<USERNAME>.github.io
+          token: ${{ secrets.MAIN_REPO_TOKEN }}
+          path: pages-repo
+
+      - name: Sync dist to cosmetic/ folder
+        run: |
+          rm -rf pages-repo/cosmetic
+          mkdir -p pages-repo/cosmetic
+          cp -r dist/* pages-repo/cosmetic/
+
+      - name: Commit and push to main Pages repo
+        run: |
+          cd pages-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add cosmetic
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update cosmetic build"
+            git push
+          fi
